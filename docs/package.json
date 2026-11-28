@@ -4,19 +4,19 @@
   "type": "module",
   "dependencies": {
     "musubii": "^9.4.0",
-    "preact": "^11.0.1"
+    "preact": "^11.2.0"
   },
   "devDependencies": {
     "clsx": "^2.1.1",
-    "node-html-parser": "^9.0.5",
+    "node-html-parser": "^9.0.7",
     "picomatch": "^4.0.7",
     "react-icons": "^5.7.0",
     "rehype-autolink-headings": "^7.1.0",
-    "rehype-pretty-code": "^0.14.5",
+    "rehype-pretty-code": "^0.14.6",
     "rehype-slug": "^6.0.0",
     "remark-custom-header-id": "^1.0.0",
     "remark-gfm": "^4.0.1",
     "remark-toc": "^9.0.0",
-    "shiki": "^4.5.0"
+    "shiki": "^4.6.0"
   }
 }
