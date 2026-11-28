@@ -2,11 +2,52 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { expect, test, vi } from "vitest"
 import { createServer, build } from "vite"
+import { ViteDevServerAdapter } from "../../src/adapters/vite/dev-server.js"
+import { pluginSprite } from "../../src/plugins/sprite/index.js"
+import { pluginSsg } from "../../src/plugins/ssg/index.js"
 import { pluginSvg } from "../../src/plugins/svg/index.js"
+import { supportsExtendedFileServing } from "../helpers/vite-dev-fs.js"
 
 const markup = '<svg data-minista-svg="" data-minista-svg-src="/icon.svg" stroke="red"></svg>'
 /** @param {number} size */
 const source = (size) => `<svg viewBox="0 0 ${size} ${size}" fill="none" stroke="currentColor"><path d="M0 0h1"/></svg>`
+
+test.skipIf(!supportsExtendedFileServing)("serves the referenced SVG sprite with the Vite allow list", async () => {
+  const temp = path.resolve("packages/minista/test/.tmp")
+  await fs.mkdir(temp, { recursive: true })
+  const root = await fs.mkdtemp(path.join(temp, "sprite-allow-list-"))
+  let running
+  try {
+    await fs.mkdir(path.join(root, "src/pages"), { recursive: true })
+    await fs.mkdir(path.join(root, "src/icons"), { recursive: true })
+    await fs.writeFile(path.join(root, "src/icons/icon.svg"), source(10))
+    await fs.writeFile(path.join(root, "src/pages/index.jsx"), `
+      import { Sprite } from "minista/assets"
+      export default () => <Sprite src="/src/icons/icon.svg" />
+    `)
+    running = await new ViteDevServerAdapter().start({
+      root, configFile: false, base: "/preview/", logLevel: "silent",
+      plugins: [pluginSsg(), pluginSprite()],
+      server: { host: "127.0.0.1", port: 0, fs: { strict: "extended", allow: [] } },
+    }, { printUrls: false, bindShortcuts: false })
+    const address = running.server.httpServer?.address()
+    if (!address || typeof address === "string") throw new Error("Missing dev address")
+    const origin = `http://127.0.0.1:${address.port}`
+    const page = await fetch(`${origin}/preview/`)
+    const html = await page.text()
+    expect(page.status, html).toBe(200)
+    const href = html.match(/href="([^"]*\/@__minista-sprite\/[^"]+)"/)?.[1]
+    expect(href).toMatch(/^\/preview\/@__minista-sprite\/icons\.svg\?t=\d+#icon$/)
+    const sprite = await fetch(`${origin}${href}`)
+    const svg = await sprite.text()
+    expect(sprite.status, svg).toBe(200)
+    expect(sprite.headers.get("content-type")).toContain("image/svg+xml")
+    expect(svg).toContain('id="icon"')
+  } finally {
+    await running?.close()
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})
 
 test("updates watched SVGs, isolates servers and refreshes repeated builds", async () => {
   const temp = path.resolve("packages/minista/test/.tmp")

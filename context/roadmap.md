@@ -134,6 +134,8 @@ Search／Svg／Archiveの出力不整合と公開型の配布契約を先に修�
 - Coreはbundled／unbundledを知らず、Vite adapterのcapabilityとして扱う
 - third-party plugin、virtual entry、Island HMR、custom HTML transformを重点検証する
 
+SSR側はVite 8.4.0で通常devとの互換性を確認できなかったため、上流の対応を待ちます。[検証結果と再評価条件](vite.md#ssr-bundled-devの検証2026-11-28)を参照してください。
+
 default化条件: Viteがstableと宣言し、主要fixtureとthird-party plugin matrixが通常devと同じcontractを満たすこと。
 
 ### shared plugins／shared config build

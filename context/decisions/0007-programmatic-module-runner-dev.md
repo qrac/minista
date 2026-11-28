@@ -29,6 +29,10 @@ CoreはVite server、ModuleRunner、module graphの型を持ちません。modul
 
 実際のdev serverへのHTTP requestで、既存snapshot作成後のJSX／TSX／Markdown／MDX／dynamic routeの追加・削除と、新規directoryを含むsource追加を検証します。
 
+### 開発サーバーのファイル配信（2026-11-28）
+
+Vite 8.4の許可リスト方式では、ViteのHTML変換後に追加されるIsland、Image／Picture、Spriteの生成ファイルを、HTMLの参照単位でclient environmentに登録します。APIの利用条件は[Vite境界のファイル配信](../vite.md#開発サーバーのファイル配信)に記載します。
+
 ## Consequences
 
 - Ministaがdev middleware orderとserver shutdownを管理できる

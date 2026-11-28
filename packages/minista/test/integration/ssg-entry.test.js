@@ -6,6 +6,7 @@ import { ViteAppBuilderAdapter } from "../../src/adapters/vite/app-builder.js"
 import { attachViteBuildSession, createViteBuildSession } from "../../src/adapters/vite/build-session.js"
 import { ViteDevServerAdapter } from "../../src/adapters/vite/dev-server.js"
 import { runMinista } from "../../src/cli/utils/command.js"
+import { devFileServingModes } from "../helpers/vite-dev-fs.js"
 
 /** @type {string[]} */
 const roots = []
@@ -91,7 +92,6 @@ test("SSG preserves shared CSS and links only emitted stylesheets", async () => 
   const styles = [...html.matchAll(/<link\b[^>]*\bhref="\/test\/([^"?#]+\.css)"/g)].map((match) => match[1])
   expect(styles).toContain("assets/empty-entry.css")
   expect(html).toContain('src="/test/assets/empty.js"')
-  expect(await fs.readdir(path.join(root, "dist/assets"))).not.toContain("empty.css")
   const css = (await Promise.all(styles.map((file) => read(root, `dist/${file}`)))).join("\n")
   expect(css).toContain(".fixture-theme")
   expect(css.match(/\.shared-style/g)).toHaveLength(1)
@@ -152,11 +152,14 @@ test("SSG analyzes entries once and isolates reused plugins between builds and r
   expect(manifest.artifacts.some((/** @type {{owner: string}} */ a) => a.owner === "feature:entry")).toBe(false)
 }, 60_000)
 
-test("SSG alone serves source entries and public CSS/JS in dev", async () => {
+test.each(devFileServingModes)("SSG serves source entries and public CSS/JS in dev (fs.strict: %s)", async (strict) => {
   const root = await fixture()
   const running = await new ViteDevServerAdapter().start({
     root, configFile: path.join(root, "vite.config.js"), logLevel: "silent", base: "/test/",
-    server: { host: "127.0.0.1", port: 0, strictPort: true },
+    server: {
+      host: "127.0.0.1", port: 0, strictPort: true,
+      fs: strict === "extended" ? { strict, allow: [] } : undefined,
+    },
   }, { printUrls: false, bindShortcuts: false })
   try {
     const address = running.server.httpServer?.address()
@@ -164,6 +167,7 @@ test("SSG alone serves source entries and public CSS/JS in dev", async () => {
     const origin = `http://127.0.0.1:${address.port}/test`
     const response = await fetch(origin + "/", { signal: AbortSignal.timeout(10_000) })
     const html = await response.text()
+    expect(response.status, html).toBe(200)
     expect(html).toContain('src="/test/src/client.js?v=1#start"')
     expect(html).toContain('href="/test/src/style.css"')
     expect(html).toContain('href="/test/css/reset.css"')

@@ -2,9 +2,9 @@
 
 生成workspaceの`.minista`表記は、rootにpackage.jsonがある場合は`<root>/node_modules/.minista`、ない場合は`<root>/.minista`を指します（[ADR-0016](decisions/0016-workspace-and-agent-guide.md)）。
 
-最終確認日: 2026-09-05
+最終確認日: 2026-11-28
 
-確認対象: 最低対応Vite 8.1.0、repository lockfileのVite 8.2.2、対応minor最新、およびVite / React公式資料
+互換性確認の対象: 最低対応Vite 8.1.0、repository lockfileのVite 8.4.0、およびVite / React公式資料
 
 ## Boundary rule
 
@@ -187,6 +187,10 @@ HTTP request
 
 [Vite 8.4.0](https://github.com/vitejs/vite/releases/tag/v8.4.0)（2026-11-28確認）は、hookのエラーにプラグイン名を付けます。ministaのVite adapterはbuild、dev server起動、ModuleRunner評価の失敗を診断に変換するとき、エラーの`plugin`が文字列であれば診断messageに保持します。既存の診断codeとsnapshot schemaを使います。
 
+### 開発サーバーのファイル配信
+
+`server.fs.strict: "extended"`と`server.fs.allow: []`を組み合わせた許可リスト方式は[Vite 8.4](https://vite.dev/blog/announcing-vite8-4#allow-list-based-file-serve-check)から利用できます（2026-11-28確認）。Entryとrender由来のCSSはViteのHTML変換時に参照が登録されます。Islandのエントリー、Image／Pictureの生成画像、SpriteのSVGはその後でHTMLに入るため、dev adapterはHTMLから参照する生成ファイルを`client` environmentの`addSafeModule()`へ個別に登録します。登録は`strict: "extended"`でAPIが利用できる場合に限り、Viteの`fs.deny`が引き続き適用されます。
+
 ## Bundled Dev policy
 
 ### 現時点で採用する部分
@@ -209,6 +213,19 @@ HTTP request
 - third-party plugin compatibilityを前提とする最適化
 
 Vite 8.1の公式告知ではbrowser sideとbasic plugin / main featureが中心で、third-party pluginとminor featureは未対応の可能性が明記されています。このため、ministaの多段HTML / virtual entry featureのdefaultにする根拠はまだありません。
+
+### SSR Bundled Devの検証（2026-11-28）
+
+Vite 8.4.0とNode.js 26.13.0で、`island-tsconfig` fixtureにページのCSS Moduleと削除確認用のページを追加し、`base: "/preview/"`で比較しました。SSRだけ`environments.ssr.isBundled: true`にすると、ViteがSSR用の入力を要求して起動に失敗します。実験では`environments.ssr.build.rolldownOptions.input`に生成済みSSG globと`virtual:ssg-pages`を指定し、同じRolldown optionの`external`で`react`、`react-dom`とサブパスを外部化すると、初回HTMLを取得できました。外部化の指定がない場合は、Islandの`useState`を呼び出した時点で`MINISTA_RENDER_FAILED`となりました。
+
+| 確認項目 | 通常dev | SSR Bundled Dev（入力・external指定あり） |
+| --- | --- | --- |
+| `virtual:ssg-pages`の評価 | render済みページを取得 | HTML応答後も空配列。入力から省くと未登録entryとして評価に失敗 |
+| render由来のCSS | 初回HTMLにlinkが付き、CSS編集後もHTMLのclass名と一致 | stylesheetの直URLは200。SSR module graphにページ／CSSのnodeがなく、初回HTMLのlinkが欠落 |
+| Islandの編集 | client moduleとSSR HTMLに反映。対象ページへのreload通知を観測 | client moduleに反映し、全体reload通知を観測。SSR HTMLは編集前のまま |
+| ページ追加／削除 | 追加したページは200、削除後は404 | 追加したページは確認時間内に404のまま。起動時から存在するページは削除後に404 |
+
+通常devとの互換性が揃わなかったため、初回HTML応答と編集反映の時間は比較していません。`virtual:ssg-pages`の評価、SSR依存の取得、Islandとページ集合の無効化をadapter境界で成立させた時点で再評価します。Vite 8.4のSSR対応はhighly experimentalで、上流の初期SSR対応はmodule graphを対象外としています。 [Vite 8.4公式告知](https://vite.dev/blog/announcing-vite8-4#highly-experimental-bundled-dev-mode-for-ssr) · [Vite #21626](https://github.com/vitejs/vite/pull/21626)
 
 ## React static rendering boundary
 

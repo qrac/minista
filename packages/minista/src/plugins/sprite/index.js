@@ -10,6 +10,7 @@ import { normalizePath } from "vite"
 
 import { NodeSpriteBuilder } from "../../adapters/sprite/index.js"
 import { getViteBuildSession } from "../../adapters/vite/build-session.js"
+import { registerViteDevAsset } from "../../adapters/vite/dev-assets.js"
 import { isViteAppClientEnvironment } from "../../adapters/vite/app-config.js"
 import {
   createViteCompatibilityTraceHooks,
@@ -137,7 +138,12 @@ export function pluginSprite(uOpts = {}) {
       /** @type {Map<import("../../core/graph/index.js").ArtifactId, string>} */
       const outputByArtifact = new Map()
       const feature = createSpriteFeature(opts, state.builder, {
-        resolve: (artifactId) => outputByArtifact.get(artifactId),
+        resolve(artifactId) {
+          const fileName = outputByArtifact.get(artifactId)
+          if (!fileName) return undefined
+          registerViteDevAsset(server, path.resolve(state.spriteDir, fileName))
+          return `${prefixBase}${spriteAlias}/${fileName}?t=${timestamp}`
+        },
       })
       const result = await processViteDocuments(
         [{ fileName: context.path, url: context.path, html }],
@@ -181,17 +187,12 @@ export function pluginSprite(uOpts = {}) {
                   artifact.mediaType !== "image/svg+xml") continue
                 const sourceDirectory = graph.artifacts.get(artifact.id)?.source
                 if (!sourceDirectory) continue
+                const fileName = `${path.basename(sourceDirectory)}.svg`
                 await fs.promises.writeFile(
-                  path.resolve(
-                    state.spriteDir,
-                    `${path.basename(sourceDirectory)}.svg`,
-                  ),
+                  path.resolve(state.spriteDir, fileName),
                   artifact.content,
                 )
-                outputByArtifact.set(
-                  artifact.id,
-                  `${prefixBase}${spriteAlias}/${path.basename(sourceDirectory)}.svg?t=${timestamp}`,
-                )
+                outputByArtifact.set(artifact.id, fileName)
               }
             },
           },

@@ -27,13 +27,11 @@ jobs:
           - name: minimum
             vite: "8.1.0"
             react: "19.2.8"
-          - name: locked
+          - name: previous-baseline
             vite: "8.2.2"
             react: "19.2.8"
-          - name: latest-supported-minor
-            vite: "8.2"
-            react: "19"
-    name: Vite ${{ matrix.name }} (${{ matrix.vite }}, React ${{ matrix.react }})
+          - name: locked
+    name: Vite compatibility (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,6 +40,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Install compatibility versions
+        if: matrix.name != 'locked'
         run: npm install --no-save --package-lock=false vite@${{ matrix.vite }} react@${{ matrix.react }} react-dom@${{ matrix.react }}
       - name: Record resolved versions
         run: node -e "for (const name of ['vite','react','react-dom']) console.log(name, require(name + '/package.json').version)"

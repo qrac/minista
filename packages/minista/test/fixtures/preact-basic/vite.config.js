@@ -1,4 +1,3 @@
-import react from "@vitejs/plugin-react"
 import { defineConfig, pluginIsland, pluginSsg } from "minista"
 
 const preactAlias = {
@@ -7,7 +6,7 @@ const preactAlias = {
 }
 
 export default defineConfig(({ command, isSsrBuild }) => ({
-  plugins: [pluginSsg(), pluginIsland(), react()],
+  plugins: [pluginSsg(), pluginIsland()],
   build: {
     assetsInlineLimit: 0,
   },

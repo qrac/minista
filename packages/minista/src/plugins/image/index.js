@@ -11,6 +11,7 @@ import { normalizePath } from "vite"
 
 import { NodeImageGenerator } from "../../adapters/image/index.js"
 import { getViteBuildSession } from "../../adapters/vite/build-session.js"
+import { registerViteDevAsset } from "../../adapters/vite/dev-assets.js"
 import { getViteAppEnvironmentNames } from "../../adapters/vite/app-config.js"
 import {
   createViteCompatibilityTraceHooks,
@@ -177,9 +178,14 @@ export function pluginImage(uOpts = {}) {
       if (!state.generator) return html
       const pagePath = context.path || "/"
       /** @type {Map<import("../../core/graph/index.js").ArtifactId, string>} */
-      const outputUrls = new Map()
+      const outputFiles = new Map()
       const feature = createImageFeature(opts, state.generator, {
-        resolve: (artifactId) => outputUrls.get(artifactId),
+        resolve(artifactId) {
+          const fileName = outputFiles.get(artifactId)
+          if (!fileName) return undefined
+          registerViteDevAsset(server, path.resolve(state.imageDir, fileName))
+          return `${trimEndSlash(state.base)}${imageAlias}/${normalizePath(fileName)}`
+        },
       })
       const result = await processViteDocuments(
         [{ fileName: pagePath, url: pagePath, html }],
@@ -236,10 +242,7 @@ export function pluginImage(uOpts = {}) {
                   recursive: true,
                 })
                 await fs.promises.writeFile(outputFile, artifact.content)
-                outputUrls.set(
-                  output.id,
-                  `${trimEndSlash(state.base)}${imageAlias}/${normalizePath(output.fileName)}`,
-                )
+                outputFiles.set(output.id, output.fileName)
               }
             },
           },

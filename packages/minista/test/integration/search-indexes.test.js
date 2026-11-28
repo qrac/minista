@@ -21,7 +21,6 @@ async function fixture({ legacy = false, search, props = 'index="en"' } = {}) {
   await fs.writeFile(path.join(root, "package.json"), '{"type":"module"}')
   await fs.writeFile(path.join(root, "vite.config.js"), `
     import { pluginSsg, pluginSearch, pluginIsland } from 'minista'
-    import react from '@vitejs/plugin-react'
     export default ${legacy ? '({isSsrBuild}) =>' : ''} ({
       ${legacy ? "define: { __SSR__: JSON.stringify(isSsrBuild) }," : ''}
       base: '/site/',
@@ -33,7 +32,7 @@ async function fixture({ legacy = false, search, props = 'index="en"' } = {}) {
           empty: { src: ['absent/**/*.html'] },
           alsoEmpty: { src: ['absent/**/*.html'] },
         }
-      }`}), react()],
+      }`})],
       build: { rolldownOptions: { output: { assetFileNames: 'data/[name]-[hash][extname]' } } }
     })`)
   await fs.writeFile(path.join(root, "src/pages/index.jsx"), `

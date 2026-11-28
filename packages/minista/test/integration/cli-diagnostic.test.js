@@ -5,10 +5,12 @@ import { spawn } from "node:child_process"
 import { fileURLToPath } from "node:url"
 
 import { describe, expect, test } from "vitest"
+import { version as viteVersion } from "vite"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const packageDir = path.resolve(here, "../..")
 const binFile = path.resolve(packageDir, "bin/minista.js")
+const [viteMajor, viteMinor] = viteVersion.split(".").map(Number)
 
 /** @param {string[]} args @param {string} [cwd] */
 function runCli(args, cwd = packageDir) {
@@ -28,7 +30,7 @@ function runCli(args, cwd = packageDir) {
 }
 
 describe("CLI diagnostic process contract", () => {
-  test("keeps the failing Vite plugin name in module and build diagnostics", async () => {
+  test.skipIf(viteMajor === 8 && viteMinor < 4)("keeps the failing Vite plugin name in module and build diagnostics", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "minista-plugin-error-"))
     try {
       fs.mkdirSync(path.join(root, "src/pages"), { recursive: true })

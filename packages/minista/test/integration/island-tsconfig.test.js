@@ -6,6 +6,7 @@ import { execFile } from "node:child_process"
 import { expect, test } from "vitest"
 import { parse } from "node-html-parser"
 import { ViteDevServerAdapter } from "../../src/adapters/vite/dev-server.js"
+import { devFileServingModes } from "../helpers/vite-dev-fs.js"
 
 const fixture = fileURLToPath(new URL("../fixtures/island-tsconfig/", import.meta.url))
 const cli = fileURLToPath(new URL("../../bin/minista.js", import.meta.url))
@@ -47,19 +48,43 @@ test.each(["app", "legacy", "external"])("tsconfig Island imports in %s build", 
   }
 }, 60_000)
 
-test("dev resolves generated Island imports from the original page", async () => {
+test.each(devFileServingModes)("dev serves Island imports resolved from the original page (fs.strict: %s)", async (strict) => {
   const root = await copyFixture()
   let running
   try {
-    running = await new ViteDevServerAdapter().start({ root, logLevel: "silent", server: { host: "127.0.0.1", port: 0 } }, { printUrls: false, bindShortcuts: false })
+    const base = "/preview/"
+    running = await new ViteDevServerAdapter().start({
+      root, base, logLevel: "silent",
+      server: {
+        host: "127.0.0.1", port: 0,
+        fs: strict === "extended" ? { strict, allow: [] } : undefined,
+      },
+    }, { printUrls: false, bindShortcuts: false })
     const address = running.server.httpServer?.address()
     if (!address || typeof address === "string") throw new Error("Missing dev server address")
-    const html = await (await fetch(`http://127.0.0.1:${address.port}/`)).text()
-    expect(parse(html).querySelector("button")?.textContent).toBe("Count: 3")
-    const result = await running.server.transformRequest("/@__minista-island/snippets/snippet-1.tsx")
-    if (!result) throw new Error("Missing transformed Island snippet")
-    expect(result.code).toContain("/src/components/Counter.tsx")
-    expect(result.code).not.toContain("minista:island-import:")
+    const origin = `http://127.0.0.1:${address.port}`
+    const response = await fetch(origin + base)
+    const html = await response.text()
+    expect(response.status, html).toBe(200)
+    const document = parse(html)
+    expect(document.querySelector("button")?.textContent).toBe("Count: 3")
+    const entryUrl = document.querySelector('script[src*="@__minista-island"]')?.getAttribute("src")
+    expect(entryUrl).toMatch(/^\/preview\/@__minista-island\//)
+    const entry = await fetch(`${origin}${entryUrl}`)
+    const entryCode = await entry.text()
+    expect(entry.status, entryCode).toBe(200)
+    const snippetUrl = entryCode.match(/"([^"\n]+\/snippets\/snippet-1\.tsx(?:\?[^"\n]*)?)"/)?.[1]
+    expect(snippetUrl).toMatch(/^\/preview\//)
+    const snippet = await fetch(`${origin}${snippetUrl}`)
+    const snippetCode = await snippet.text()
+    expect(snippet.status, snippetCode).toBe(200)
+    const componentUrl = snippetCode.match(/"([^"\n]+\/src\/components\/Counter\.tsx(?:\?[^"\n]*)?)"/)?.[1]
+    expect(componentUrl).toMatch(/^\/preview\//)
+    expect(snippetCode).not.toContain("minista:island-import:")
+    const component = await fetch(`${origin}${componentUrl}`)
+    const componentCode = await component.text()
+    expect(component.status, componentCode).toBe(200)
+    expect(componentCode).toContain("Count:")
   } finally {
     await running?.close()
     await fs.rm(root, { recursive: true, force: true })

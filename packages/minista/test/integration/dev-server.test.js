@@ -2,6 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { parse } from "node-html-parser"
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest"
 
 import { ViteDevServerAdapter } from "../../src/adapters/vite/dev-server.js"
@@ -118,15 +119,16 @@ export default function Other() {
     })
     html = await response.text()
     expect(response.status).toBe(200)
-    const reloadClientPath = html.match(
-      /src="([^"]+html-proxy[^"]+)"/,
-    )?.[1]
+    const reloadClientPath = parse(html).querySelector('script[src*="html-proxy"]')
+      ?.getAttribute("src")
     if (!reloadClientPath) {
       throw new Error("The targeted reload client was not injected.")
     }
-    reloadClient = await fetch(new URL(reloadClientPath, origin), {
+    const reloadResponse = await fetch(new URL(reloadClientPath, origin), {
       signal: AbortSignal.timeout(10_000),
-    }).then((response) => response.text())
+    })
+    reloadClient = await reloadResponse.text()
+    expect(reloadResponse.status, reloadClient).toBe(200)
     const cachedResponse = await fetch(
       `${origin}/`,
       { signal: AbortSignal.timeout(10_000) },

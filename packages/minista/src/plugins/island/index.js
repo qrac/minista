@@ -17,6 +17,7 @@ import {
 import { getViteBuildSession } from "../../adapters/vite/build-session.js"
 import { ViteBuildDataReader } from "../../adapters/vite/build-data-reader.js"
 import { NodeExternalBuildHandoff } from "../../adapters/filesystem/external-build-handoff.js"
+import { registerViteDevAsset } from "../../adapters/vite/dev-assets.js"
 import { ViteDevModuleEvaluator } from "../../adapters/vite/dev-module-evaluator.js"
 import { getViteAppEnvironmentNames } from "../../adapters/vite/app-config.js"
 import {
@@ -317,6 +318,7 @@ export function pluginIsland(uOpts = {}) {
         },
         {
           resolve(fileName) {
+            registerViteDevAsset(server, path.resolve(islandDir, fileName))
             return `${prefixBase}${islandAlias}/${fileName}?t=${timestamp}`
           },
         },

@@ -1,4 +1,3 @@
-import react from "@vitejs/plugin-react"
 import {
   defineConfig,
   pluginArchive,
@@ -23,7 +22,6 @@ export default defineConfig({
     pluginSvg(),
     pluginBeautify(),
     pluginArchive(),
-    react(),
   ],
   build: {
     assetsInlineLimit: 0,
