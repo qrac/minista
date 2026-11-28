@@ -12,10 +12,15 @@ test("serves and refreshes render-imported CSS under a configured base", async (
   let hotSend
   try {
     await fs.mkdir(path.join(root, "src/pages"), { recursive: true })
+    await fs.mkdir(path.join(root, "node_modules/fixture-theme"), { recursive: true })
+    await fs.writeFile(path.join(root, "node_modules/fixture-theme/package.json"),
+      '{"name":"fixture-theme","exports":{"./theme.css":"./theme.css"}}')
+    await fs.writeFile(path.join(root, "node_modules/fixture-theme/theme.css"),
+      ':root { --fixture-theme: blue; }')
     await fs.writeFile(path.join(root, "src/pages/index.jsx"),
       'import { createElement } from "react"; import styles from "./style.module.css"; export default () => createElement("p", { className: styles.label }, "Styled")')
     await fs.writeFile(path.join(root, "src/pages/style.module.css"),
-      '.label { color: rgb(1, 2, 3); }')
+      '@import "fixture-theme/theme.css"; .label { color: rgb(1, 2, 3); }')
     running = await new ViteDevServerAdapter().start({
       root, configFile: false, base: "/preview/", logLevel: "silent",
       plugins: [pluginSsg()],
@@ -34,7 +39,9 @@ test("serves and refreshes render-imported CSS under a configured base", async (
     expect(css.headers.get("content-type")).toContain("text/css")
     const className = html.match(/class="([^"]+)"/)?.[1]
     expect(className).toBeTruthy()
-    expect(await css.text()).toContain(`.${className}`)
+    const stylesheet = await css.text()
+    expect(stylesheet).toContain(`.${className}`)
+    expect(stylesheet).toContain("--fixture-theme: blue")
 
     hotSend = vi.spyOn(running.server.environments.client.hot, "send")
     await fs.writeFile(path.join(root, "src/pages/style.module.css"),

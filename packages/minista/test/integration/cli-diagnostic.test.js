@@ -28,6 +28,46 @@ function runCli(args, cwd = packageDir) {
 }
 
 describe("CLI diagnostic process contract", () => {
+  test("keeps the failing Vite plugin name in module and build diagnostics", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "minista-plugin-error-"))
+    try {
+      fs.mkdirSync(path.join(root, "src/pages"), { recursive: true })
+      fs.writeFileSync(path.join(root, "src/pages/index.jsx"), "export default () => null")
+      fs.writeFileSync(path.join(root, "vite.config.mjs"), `
+        export default { server: { ws: false }, plugins: [{
+          name: "fixture-plugin",
+          transform(_code, id) {
+            if (id.endsWith("/src/pages/index.jsx")) throw new Error("fixture transform failed")
+          },
+          configResolved(config) {
+            if (config.command === "build") throw new Error("fixture build failed")
+            if (config.mode === "failed-start") throw new Error("fixture dev startup failed")
+          },
+        }] }
+      `)
+
+      const check = await runCli(["check"], root)
+      const dev = await runCli(["dev", "--mode", "failed-start"], root)
+      const build = await runCli(["build", "--logLevel", "silent"], root)
+      expect(check.code).toBe(1)
+      expect(dev.code).toBe(1)
+      expect(build.code).toBe(1)
+      expect(check.stderr).toContain("[MINISTA_PAGE_MODULE_FAILED]")
+      expect(check.stderr).toContain("[plugin fixture-plugin] fixture transform failed")
+      expect(dev.stderr).toContain("[MINISTA_VITE_DEV_SERVER_FAILED]")
+      expect(dev.stderr).toContain("[plugin fixture-plugin] fixture dev startup failed")
+      expect(build.stderr).toContain("[MINISTA_VITE_BUILD_FAILED]")
+      expect(build.stderr).toContain("[plugin fixture-plugin] fixture build failed")
+      const snapshot = JSON.parse(fs.readFileSync(path.join(root, ".minista/diagnostics.json"), "utf8"))
+      expect(snapshot.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({
+        code: "MINISTA_VITE_BUILD_FAILED",
+        message: expect.stringContaining("[plugin fixture-plugin] fixture build failed"),
+      })]))
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   test("reports config conflicts and exits before running Vite", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "minista-conflict-"))
     try {

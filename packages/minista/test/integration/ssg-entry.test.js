@@ -65,6 +65,40 @@ test.each(["app", "legacy", "external"])("SSG alone bundles entries alongside pu
   expect(outputs.some((/** @type {{source: string}} */ a) => /reset|legacy/.test(a.source))).toBe(false)
 }, 60_000)
 
+test("SSG preserves shared CSS and links only emitted stylesheets", async () => {
+  const root = await fixture()
+  const theme = path.join(root, "node_modules/fixture-theme")
+  await fs.mkdir(theme, { recursive: true })
+  await Promise.all(Object.entries({
+    "node_modules/fixture-theme/package.json": '{"name":"fixture-theme","exports":{"./theme.css":"./theme.css"}}',
+    "node_modules/fixture-theme/theme.css": ".fixture-theme { color: purple }",
+    "src/pages/index.jsx": `import "../render.css";\n${page.replace("</head>", `  <script type="module" src="/src/second.js" />
+  <script type="module" src="/src/empty.js" />
+  <link rel="stylesheet" href="/src/empty-entry.css" />
+</head>`)}`,
+    "src/render.css": '@import "fixture-theme/theme.css";',
+    "src/shared.css": ".shared-style { color: red }",
+    "src/shared.js": 'import "./shared.css"; export const label = "shared"',
+    "src/client.js": 'import { label } from "./shared.js"; import "./imported.css"; console.log(label, "first")',
+    "src/second.js": 'import { label } from "./shared.js"; console.log(label, "second")',
+    "src/empty.js": 'import "./empty.css"; console.log("empty-style-entry")',
+    "src/empty.css": "/* no styles */",
+    "src/empty-entry.css": "/* no styles */",
+  }).map(([file, content]) => fs.writeFile(path.join(root, file), content)))
+
+  await runMinista(["build", root, "--base", "/test/", "--logLevel", "silent"])
+  const html = await read(root, "dist/index.html")
+  const styles = [...html.matchAll(/<link\b[^>]*\bhref="\/test\/([^"?#]+\.css)"/g)].map((match) => match[1])
+  expect(styles).toContain("assets/empty-entry.css")
+  expect(html).toContain('src="/test/assets/empty.js"')
+  expect(await fs.readdir(path.join(root, "dist/assets"))).not.toContain("empty.css")
+  const css = (await Promise.all(styles.map((file) => read(root, `dist/${file}`)))).join("\n")
+  expect(css).toContain(".fixture-theme")
+  expect(css.match(/\.shared-style/g)).toHaveLength(1)
+  expect(css).toContain(".entry-import")
+  expect(css.indexOf(".shared-style")).toBeLessThan(css.indexOf(".entry-import"))
+})
+
 test("SSG resolves a custom public directory relative to each output page", async () => {
   const root = await fixture()
   await fs.rename(path.join(root, "public"), path.join(root, "static-files"))

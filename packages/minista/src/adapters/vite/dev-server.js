@@ -2,6 +2,8 @@
 
 import { createServer } from "vite"
 
+import { formatViteErrorMessage } from "./error-message.js"
+
 import {
   attachViteBuildSession,
   createViteBuildSession,
@@ -20,7 +22,7 @@ export class ViteDevServerError extends Error {
    * @param {import("./dev-server.js").ViteDevServerOperation} operation
    */
   constructor(cause, operation) {
-    const detail = cause instanceof Error ? cause.message : String(cause)
+    const detail = formatViteErrorMessage(cause, cause instanceof Error ? cause.message : String(cause))
     const message = `Vite dev server ${operation} failed: ${detail}`
     super(message, cause instanceof Error ? { cause } : undefined)
     this.name = "ViteDevServerError"

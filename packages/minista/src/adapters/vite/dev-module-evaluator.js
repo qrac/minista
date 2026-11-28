@@ -3,6 +3,7 @@
 import { isRunnableDevEnvironment } from "vite"
 
 import { getViteErrorLocation } from "./error-location.js"
+import { formatViteErrorMessage } from "./error-message.js"
 
 /** @typedef {import("vite").Environment} Environment */
 /** @typedef {import("vite").RunnableDevEnvironment} RunnableDevEnvironment */
@@ -33,7 +34,7 @@ export class ViteDevModuleError extends Error {
    * @param {{environment: string, moduleId: string, root: string}} options
    */
   constructor(cause, options) {
-    const detail = cause instanceof Error ? cause.message : String(cause)
+    const detail = formatViteErrorMessage(cause, cause instanceof Error ? cause.message : String(cause))
     const message = `Vite dev module evaluation failed in ${options.environment}: ${detail}`
     const location = getViteErrorLocation(cause, options.root)
     super(message, cause instanceof Error ? { cause } : undefined)

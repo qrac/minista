@@ -1,6 +1,7 @@
 // @ts-check
 
 import { getViteErrorLocation } from "./error-location.js"
+import { formatViteErrorMessage } from "./error-message.js"
 
 /**
  * @param {unknown} error
@@ -27,7 +28,7 @@ export class ViteBuildError extends Error {
    * @param {import("./build-error.js").ViteBuildErrorOptions} options
    */
   constructor(cause, options) {
-    const detail = getErrorMessage(cause)
+    const detail = formatViteErrorMessage(cause, getErrorMessage(cause))
     const message = `Vite ${options.environment} environment build failed: ${detail}`
     const location = getViteErrorLocation(cause, options.root)
     super(message, cause instanceof Error ? { cause } : undefined)

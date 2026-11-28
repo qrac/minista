@@ -183,6 +183,10 @@ HTTP request
 - HTML documentが変わる場合はfull reload、独立client moduleは通常HMRを優先する
 - errorはVite stacktraceをlocationに正規化し、Core Diagnosticに変換する
 
+### プラグインエラーの診断
+
+[Vite 8.4.0](https://github.com/vitejs/vite/releases/tag/v8.4.0)（2026-11-28確認）は、hookのエラーにプラグイン名を付けます。ministaのVite adapterはbuild、dev server起動、ModuleRunner評価の失敗を診断に変換するとき、エラーの`plugin`が文字列であれば診断messageに保持します。既存の診断codeとsnapshot schemaを使います。
+
 ## Bundled Dev policy
 
 ### 現時点で採用する部分
